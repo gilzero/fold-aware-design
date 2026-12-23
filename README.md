@@ -23,7 +23,7 @@ You need Node.js 18 or later, or Bun, for the installer, and `python3` for the a
 ```bash
 npx --yes github:gilzero/fold-aware-design claude codex
 npx --yes github:gilzero/fold-aware-design --project
-npx --yes github:gilzero/fold-aware-design#v1.0.0
+npx --yes github:gilzero/fold-aware-design#v1.0.1
 ```
 
 | Option | Effect |
@@ -52,7 +52,7 @@ npx --yes github:gilzero/fold-aware-design#v1.0.0
 
 ## What has been checked
 
-- The Swift samples typecheck against the iOS 27.3 SDK.
+- The Swift samples typecheck against the iOS 27.3 SDK. An app built with this skill was run in the iPhone Duo simulator: closed, open, and half open in both directions.
 - The Kotlin samples compile with Compose Material 3 Adaptive 1.3.0, using `compileSdk` 36 for the compile step. That library asks for 37 in a full app build.
 - The web patterns were tried in Chromium with an emulated fold.
 - Nothing has been tested on a physical foldable.

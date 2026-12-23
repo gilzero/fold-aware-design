@@ -1,8 +1,8 @@
 # iPhone Duo: SwiftUI and UIKit
 
-Checked against Apple's pages on 22 December 2026 (sources at the end). The snippets typecheck in Swift 6 mode against the iOS 27.3 SDK (23 December 2026); they were not run in a simulator.
+Checked against Apple's pages on 22 December 2026 (sources at the end). The snippets typecheck in Swift 6 mode against the iOS 27.3 SDK (23 December 2026); a fuller version of the split view pattern was also run in the iPhone Duo simulator, folded both ways.
 
-Contents: [Ground rules](#ground-rules) · [Choosing a tool](#choosing-a-tool) · [ArrangementView](#arrangementview) · [ReservedRegion](#reservedregion) · [Hinge](#hinge) · [Vertical bars](#vertical-bars) · [State and windows](#state-and-windows) · [Camera and outer display](#camera-and-outer-display) · [Testing](#testing) · [Sources](#sources)
+Contents: [Ground rules](#ground-rules) · [Choosing a tool](#choosing-a-tool) · [ArrangementView](#arrangementview) · [ReservedRegion](#reservedregion) · [List, detail, and video together](#list-detail-and-video-together) · [Hinge](#hinge) · [Vertical bars](#vertical-bars) · [State and windows](#state-and-windows) · [Camera and outer display](#camera-and-outer-display) · [Testing](#testing) · [Sources](#sources)
 
 ## Ground rules
 
@@ -30,7 +30,7 @@ Holds a primary and a secondary view and places them according to size and fold.
 
 | Style | Closed or fully open | Partly folded |
 |---|---|---|
-| `.split` | Side by side when wider than tall, primary leading; stacked when taller, primary on top | Same order, divided at the fold |
+| `.split` | Side by side when wider than tall, primary leading; stacked when taller, primary on top. **Closed in landscape, only the primary shows** | Same order, divided at the fold |
 | `.overlay` | Primary on top of secondary | Separates: secondary goes leading or top, primary goes trailing or bottom |
 
 **In an overlay, controls are the primary view and the video is the secondary view.** It reads backwards, but it is what puts the picture on the upright half and the controls on the flat half. Getting it wrong puts the video on the table. `.split` is the other way round: there the video is the primary view, because primary is leading or top. An app that uses both styles has to swap the roles.
@@ -58,6 +58,7 @@ struct PlayerScreen: View {
 ```
 
 - Limit the axis when only one direction makes sense: `.arrangementViewStyle(.split.axes(.horizontal))`. With that, a vertical layout shows only the primary view, so make sure the secondary's content is reachable another way.
+- Because a closed phone in landscape hides the secondary view of a `.split`, never put the only copy of a control there.
 - Keep navigation outside it. Don't nest it in a `NavigationSplitView`, `List`, `ScrollView`, or anything else that could leave a side unreachable.
 - Controls designed as a thin strip over video look lost on half a display. Let them grow into the space: larger targets, a scrubber with room, chapters or comments.
 - Auto-hiding controls should stop hiding once they have their own half, because nothing is underneath them any more. An active `.division` region is the signal.
@@ -108,6 +109,41 @@ Check that the slid frame still fits its half. If it can't, change its shape (a 
 
 UIKit: `view.reservedRegions(kind: .division, options: [])`, read in `layoutSubviews()`. Folding doesn't change `bounds`, so UIKit may not lay out again. Add a `UIHingeInteraction` whose handler calls `setNeedsLayout()` when the hinge *status* changes. This is a trigger to re-read regions, not a source of layout values.
 
+## List, detail, and video together
+
+`NavigationSplitView` handles list and detail, and `ArrangementView` can't go inside it. When a detail screen also needs two planes, read the fold inside the detail column and place the two views yourself:
+
+```swift
+struct LessonDetail<Video: View, Controls: View>: View {
+    @ViewBuilder var video: Video
+    @ViewBuilder var controls: Controls
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fold = proxy.reservedRegions(kind: .division).first(where: \.isActive)?.frame
+            let size = proxy.size
+            let isAcross = fold.map { $0.width > $0.height && $0.minY > 96 && size.height - $0.maxY > 96 } ?? false
+            let top = isAcross ? fold!.minY : size.height * 0.6
+            let gap = isAcross ? fold!.height : 0
+            VStack(spacing: gap) {
+                video.frame(height: top)
+                ScrollView { controls }
+                    .frame(height: max(size.height - top - gap, 0))
+                    .defaultScrollAnchor(.bottom, for: .sizeChanges)   // keeps a focused field above the keyboard
+            }
+            .animation(.snappy, value: fold)
+        }
+    }
+}
+```
+
+- `reservedRegions` works inside a split view column and reports the fold in that column's coordinates.
+- With both columns showing and the fold running top to bottom, the split view moves its own column edge onto the fold. The detail needs no work there. With the list hidden, the detail spans the fold, so handle that direction too.
+- The size checks matter: a fold that only grazes the column's edge leaves a sliver on one side. Use the larger side whole.
+- Keep both views at one call site and change only their frames. Text focus then survives opening and closing.
+- Flat and upright, the inner display is taller than wide. Stack video over controls there; side by side squeezes the picture into a strip.
+- In tabletop pose the keyboard covers the flat half, which is where the controls are. Let that half scroll.
+
 ## Hinge
 
 ```swift
@@ -150,6 +186,8 @@ On the outer display, and on the inner display in landscape, the system stacks t
 ## Testing
 
 - Xcode 27.1 or later, Device Hub, iPhone Duo simulator: closed, open landscape, open portrait, partly folded in each rotation, tent, and Split View on both sides.
+- UI tests can fold the simulator: `XCUIDevice.shared.hinge?.angle = 110 * .pi / 180` (radians; 0 is closed, `.pi` is flat), combined with `XCUIDevice.shared.orientation`. With the device in portrait orientation, the open window is wider than tall and the fold runs top to bottom.
+- To check positions, publish the active region's frame from a debug overlay and compare control frames with it. Test open, close, and reopen with a half-typed note.
 - The simulator has no camera. Capture, camera direction, and the capture accessory need a device.
 - Resizable iPhone or iPhone Mirroring checks resizing, not the fold.
 - Xcode 27.1 also ships an "App Resizability" agent skill. It suits layer 1 work and complements this one.
