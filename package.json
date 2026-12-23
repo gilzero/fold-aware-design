@@ -1,0 +1,21 @@
+{
+  "name": "fold-aware-design-skill",
+  "version": "1.0.0",
+  "description": "Agent skill for designing, building and reviewing apps and websites on foldable devices",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:gilzero/fold-aware-design",
+  "bin": {
+    "fold-aware-design-skill": "bin/install.js"
+  },
+  "files": [
+    "SKILL.md",
+    "references",
+    "scripts",
+    "agents",
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
