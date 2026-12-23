@@ -1,30 +1,36 @@
 # fold-aware-design
 
-An agent skill for designing, building and reviewing apps and websites on foldable devices: iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, and trifolds. It asks one question of every screen: if this were a rigid tablet of the same size, would anything about the design change? The agent then gives the fold a job, or says plainly that it has none.
+Design, build and review apps and websites for foldable devices, including iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, and trifolds. This skill works with Claude Code, OpenAI Codex, Gemini CLI and Google Antigravity.
 
-It follows the open `SKILL.md` format, so the same folder works in Claude Code, OpenAI Codex, Gemini CLI and Google Antigravity.
+**What should change when the screen bends?** A video player can keep the picture upright and move controls to the half resting on the table. A settings list can keep scrolling as usual. In both cases, opening or closing the phone should preserve the user's place.
 
 ## Quick install
 
-```bash
-npx --yes github:gilzero/fold-aware-design
-```
-
-This installs the skill for every supported agent found on your computer. Start a new agent session, open your project and ask:
-
-> Make this app work well on the iPhone Duo and Pixel Fold.
-
-To upgrade, run the same command again. `bunx github:gilzero/fold-aware-design` works the same way. If it says no supported agent was found, name yours, for example by adding `claude` to the end.
-
-You need Node.js 18 or later, or Bun, for the installer, and `python3` for the audit script.
-
-## Install options
+Run the [Skills CLI](https://www.skills.sh/docs/cli) in your project directory.
 
 ```bash
-npx --yes github:gilzero/fold-aware-design claude codex
-npx --yes github:gilzero/fold-aware-design --project
-npx --yes github:gilzero/fold-aware-design#v1.0.2
+bunx skills add gilzero/fold-aware-design
 ```
+
+For a manual install, [download the latest `.skill` archive](https://github.com/gilzero/fold-aware-design/releases/latest/download/fold-aware-design.skill). Import it in an agent that accepts `.skill` files, or unzip it into a skills directory. For a Codex project, the resulting path should be `.agents/skills/fold-aware-design/SKILL.md`.
+
+Start a new agent session in your project and try a review.
+
+> Review this video lesson screen for Pixel Fold and iPhone Duo. What happens if I fold the phone while typing a note? Check playback, focus and the draft. Give me the three most important fixes with file and line numbers.
+
+The optional code audit uses Python 3 and its standard library.
+
+## Install for all your projects
+
+The repository's installer detects supported agents in your home folder. Use one installation method per destination and stick with it for upgrades and removal. This installer leaves manual and Skills CLI copies untouched.
+
+```bash
+bunx github:gilzero/fold-aware-design
+```
+
+With Node.js 18 or later, the equivalent command is `npx --yes github:gilzero/fold-aware-design`. To pin [v1.0.2](https://github.com/gilzero/fold-aware-design/releases/tag/v1.0.2), use `bunx github:gilzero/fold-aware-design#v1.0.2`.
+
+The following options apply to the repository's installer only.
 
 | Option | Effect |
 | --- | --- |
