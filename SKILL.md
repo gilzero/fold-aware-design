@@ -1,6 +1,6 @@
 ---
 name: fold-aware-design
-description: Design, build, or review apps and websites for foldable devices (iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, trifolds) so they use the fold itself instead of shipping a stretched tablet layout. Use whenever a task mentions foldables, folding phones, hinges, creases, inner/outer or cover screens, half-open, tabletop, book, tent, laptop or Flex Mode postures, ArrangementView, ReservedRegion, onHingeChange, FoldingFeature, WindowManager posture, device-posture or viewport-segments, or asks why an app feels wrong when the phone is unfolded, even if the user only says "make it work on the new folding iPhone". Covers UX specs, SwiftUI/UIKit, Jetpack Compose/Views, web CSS/JS, and code audits. Not for "above the fold" marketing copy or for tablet-only responsive work with no folding device.
+description: Design, build, or review iOS, Android, and web interfaces for foldable devices such as iPhone Duo, Pixel Fold, and Galaxy Z Fold or Flip. Use for hinge-aware layouts, tabletop or book postures, and keeping state across folding and unfolding.
 ---
 
 # Fold-aware design
@@ -28,8 +28,7 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
    - Android, Compose, Views, Samsung, Pixel → `references/android.md`
    - Websites, PWAs → `references/web.md`
    - Flutter, React Native → use the method here, plus the native reference for what each platform expects
-4. **For existing code, run the audit** to find layer 1 problems quickly:
-   `python3 scripts/audit_fold.py <source-dir>` (add `--json` for machine output, `--fail-on high` for CI). It matches patterns, so open each hit before reporting it, and don't treat a clean run as proof.
+4. **When reviewing existing code**, run `python3 "<skill-dir>/scripts/audit_fold.py" <source-dir>` with the directory containing this SKILL.md. Use `--json` for machine output or `--fail-on high` for CI. Inspect each match in context. A clean scan still needs a manual review.
 5. **Design or implement**, then go through "Check before finishing".
 
 ## What job does the fold do here?

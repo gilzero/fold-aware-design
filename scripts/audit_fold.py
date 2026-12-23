@@ -70,8 +70,8 @@ RULES = [
      "Letterboxes on inner displays and blocks split screen. Ignored on large displays when targeting API 37.",
      "Remove it and support resizing."),
     ("android-orientation-lock", MANIFEST, "high", "resizes",
-     r"screenOrientation\s*=\s*\"(?:portrait|landscape|reversePortrait|reverseLandscape|sensorPortrait"
-     r"|sensorLandscape|userPortrait|userLandscape|nosensor|locked)\"",
+     (r"screenOrientation\s*=\s*\"(?:portrait|landscape|reversePortrait|reverseLandscape|sensorPortrait"
+      r"|sensorLandscape|userPortrait|userLandscape|nosensor|locked)\""),
      "Orientation lock. Behaves differently on the outer and inner displays, so the app jumps on unfolding.",
      "Remove it. Games can be an exception."),
     ("android-resize-optout", MANIFEST, "high", "resizes",
@@ -87,8 +87,8 @@ RULES = [
      "Orientation forced in code.",
      "Lay out for the window size instead."),
     ("android-screen-metrics", KOTLIN, "high", "resizes",
-     r"\bdefaultDisplay\b|getDefaultDisplay\(\)|getRealMetrics|getRealSize|displayMetrics\.(?:width|height)Pixels"
-     r"|getDisplayMetrics\(\)\.(?:width|height)Pixels|maximumWindowMetrics",
+     (r"\bdefaultDisplay\b|getDefaultDisplay\(\)|getRealMetrics|getRealSize|displayMetrics\.(?:width|height)Pixels"
+      r"|getDisplayMetrics\(\)\.(?:width|height)Pixels|maximumWindowMetrics"),
      "Reads display size, not window size.",
      "Use currentWindowAdaptiveInfoV2() or WindowMetricsCalculator's current metrics."),
     ("android-config-size", KOTLIN, "medium", "resizes",
@@ -145,9 +145,9 @@ def strip_comments(text, ext):
     """Blank out comments while keeping line numbers. Leaves string contents alone."""
     blank = lambda m: re.sub(r"[^\n]", " ", m.group(0))
     if ext in {".xml", ".html", ".vue", ".svelte", ".astro"}:
-        text = re.sub(r"<!--.*?-->", blank, text, flags=re.S)
+        text = re.sub(r"<!--.*?-->", blank, text, flags=re.DOTALL)
     if ext != ".xml":
-        text = re.sub(r"/\*.*?\*/", blank, text, flags=re.S)
+        text = re.sub(r"/\*.*?\*/", blank, text, flags=re.DOTALL)
         if ext not in {".css"}:
             text = re.sub(r"(?m)(?<![:\"'])//[^\n]*", blank, text)
     return text

@@ -23,7 +23,7 @@ You need Node.js 18 or later, or Bun, for the installer, and `python3` for the a
 ```bash
 npx --yes github:gilzero/fold-aware-design claude codex
 npx --yes github:gilzero/fold-aware-design --project
-npx --yes github:gilzero/fold-aware-design#v1.0.1
+npx --yes github:gilzero/fold-aware-design#v1.0.2
 ```
 
 | Option | Effect |
@@ -31,9 +31,11 @@ npx --yes github:gilzero/fold-aware-design#v1.0.1
 | `claude` `codex` `gemini` `antigravity` `all` | Agents to install for. Default: those found in your home folder |
 | `--project [dir]` | Install into a project (default: current directory) |
 | `--link` | Symlink to a local checkout instead of copying, for developing the skill |
-| `--force` | Replace an existing symlink that points elsewhere |
+| `--force` | Replace or remove a symlink pointing elsewhere, leaving its destination intact |
 | `--uninstall` | Remove the skill from the selected agents |
 | `--dry-run` | Show what would change |
+
+Upgrades and uninstalls check that the installed copy is intact. The installer leaves edited copies, extra files and unrecognized folders in place, even with `--force`. Move the folder aside to keep your changes before reinstalling. Codex and Gemini CLI share one copy, so removing it affects both.
 
 ## What it covers
 
@@ -53,7 +55,7 @@ npx --yes github:gilzero/fold-aware-design#v1.0.1
 ## What has been checked
 
 - The Swift samples typecheck against the iOS 27.3 SDK. An app built with this skill was run in the iPhone Duo simulator: closed, open, and half open in both directions.
-- The Kotlin samples compile with Compose Material 3 Adaptive 1.3.0, using `compileSdk` 36 for the compile step. That library asks for 37 in a full app build.
+- The Kotlin examples target Compose Material 3 Adaptive 1.3.0. The snippet check used `compileSdk` 36. A full app build with that library requires `compileSdk` 37 and Android Gradle Plugin 9.1.
 - The web patterns were tried in Chromium with an emulated fold.
 - Nothing has been tested on a physical foldable.
 
@@ -62,5 +64,3 @@ Platform facts were checked against vendor documentation in December 2026. These
 ## License
 
 [MIT](LICENSE)
-
-update_20261223_222433_HKT_eagle_cluster_🦅✨

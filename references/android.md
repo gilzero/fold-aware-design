@@ -1,6 +1,6 @@
 # Android foldables: Compose, Views, WindowManager
 
-Checked against developer.android.com on 22 December 2026 (sources at the end). Snippets are patterns written for this guide and were not compiled here. Items marked † come from general knowledge of the libraries, not pages read for this guide, so confirm them before relying on them.
+Checked against developer.android.com on 22 December 2026 (sources at the end). The Kotlin snippets illustrate individual patterns. Check the build requirements below before using them in an app. Verify items marked † against the library version in your project.
 
 Contents: [Ground rules](#ground-rules) · [Window size, then posture](#window-size-then-posture) · [Reading the fold](#reading-the-fold) · [Tabletop](#tabletop) · [List and detail](#list-and-detail) · [State](#state) · [Rear and dual display](#rear-and-dual-display) · [Resizability rules and dates](#resizability-rules-and-dates) · [Device differences](#device-differences) · [Testing](#testing) · [Sources](#sources)
 
