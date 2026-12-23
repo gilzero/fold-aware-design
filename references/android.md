@@ -27,7 +27,7 @@ val twoPane = info.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWE
 val tabletop = info.windowPosture.isTabletop
 ```
 
-**Many unfolded phones are medium width, not expanded.** The expanded breakpoint is 840 dp, and inner displays are often narrower than that in at least one rotation or at larger display-size settings. A two-pane layout that waits for expanded shows a single stretched pane on those devices, which is a common cause of "it looks like a big phone when I unfold it". Use the medium breakpoint (600 dp) for two panes on foldables, and check both rotations.
+**Many unfolded phones are medium width, not expanded.** The expanded breakpoint is 840 dp, and inner displays are often narrower than that in at least one rotation or at larger display-size settings. A two-pane layout that waits for expanded shows a single stretched pane on those devices, which is a common cause of "it looks like a big phone when I unfold it". Use the medium breakpoint (600 dp) for two panes on foldables, and check both rotations. Also require medium height (480 dp), or a phone or flip held sideways gets two cramped panes.
 
 Choose panes and navigation from the window size class, then adjust for posture. Don't use device type, physical screen metrics, or orientation: in split screen a window on an unfolded phone is phone-sized.
 
@@ -57,6 +57,8 @@ val book     = halfOpen && fold?.orientation == FoldingFeature.Orientation.VERTI
 - **Zero thickness is normal.** The bend is still hard to tap, so leave ordinary touch-target spacing on each side of the line. No Android-wide crease width exists. The "16 vp above, 40 vp below" figures in circulation are HarmonyOS content spacing.
 - **No feature** can mean a slab phone, the outer display, or a split-screen half without the fold. All three need the ordinary layout.
 - **Hinge angle** isn't in `FoldingFeature`, and sensor range and accuracy vary. Use it, if at all, for decoration tuned per device.
+
+In Compose, `info.windowPosture.hingeList` carries the same bounds, direction, and `isSeparating`, so an app already using the adaptive library doesn't need a second collector.
 
 ## Tabletop
 
@@ -93,7 +95,8 @@ fun PlayerScreen(player: Player, fold: FoldingFeature?) {
 
 - Keep `VideoSurface` at one call site. Moving it between branches of an `if` recreates the surface and flashes black.
 - Give controls room to become a real control deck, and stop auto-hiding them, since they no longer cover anything.
-- The keyboard can cover most of the flat half. If a text field lives there, let that half scroll, or move everything to the upright half while the keyboard is up.
+- **Give the player the whole window in tabletop.** If the list pane stays, the picture gets only part of the upright half. Drop to one pane while the fold is horizontal and separating, or put the list on the flat half beside the controls.
+- **Don't let the keyboard switch layouts.** It covers most of the flat half. Pick the layout from the window size and the fold, not from a height the keyboard has already shrunk, keep the picture where it is, and let the controls half scroll to the focused field. Moving everything to the upright half squeezes the picture to a thumbnail.
 - Book posture works the same way with left and right.
 - Views: `ConstraintLayout` can follow the fold with a `ReactiveGuide`†, and `SlidingPaneLayout`† places panes around a separating fold.
 
@@ -149,6 +152,7 @@ This default directive gives one pane at medium width. For two panes on narrower
 
 - Android Studio's foldable emulators switch between closed, half open, and flat.
 - Unit tests: `androidx.window:window-testing` can publish a fake `FoldingFeature` with `WindowLayoutInfoPublisherRule`†. Cover horizontal and vertical half-open, flat, and none.
+- An emulator can be folded from a script: `adb emu sensor set hinge-angle0 100` for half open, `0` closed, `180` flat, plus `settings put system user_rotation 1` for tabletop on a book-style device. Look for a second player being created in the log, which means playback restarted.
 - Google's test IDs work as acceptance criteria: `T-Foldables_Postures`, `T-Foldables_Camera`, `T-Foldables_PiP`, `T-Foldables_Attachments`, `T-Foldables_Multi-Instance`.
 - Google publishes an `adaptive` agent skill (`android skills add adaptive`) for Compose apps. It suits layer 1 work and complements this one.
 
