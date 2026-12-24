@@ -11,6 +11,22 @@ Choose one transition per important task. Start in a known state, change posture
 | Submit a change | Fold while the request is pending, then complete it or fail and retry | A layout change sends no extra request. Only the current result applies. Success commits once. Errors keep the draft and a reachable retry. |
 | Navigate with large text or a screen reader | Move between one and two panes, including an empty result | Reading order and focus follow the task. Labels and the next action remain reachable. Check the empty state's action too. |
 
+## Test the same draft across window changes
+
+For mainland China coverage without a specified device list, start with Pura X Max for the wide cover and vivo X Fold6 for a bend that can change the app window. Add a trifold or restricted cover when the task depends on those states. Run only the builds the product supports.
+
+Choose the rows that apply. On a test record, open a long note, select Chinese text and begin an edit. Record the item ID, selection, draft and intended Back destination. Check committed text separately from an unfinished input-method composition.
+
+| Case | Interrupt the edit | Check after the change |
+|---|---|---|
+| Wide fold | Start on a short cover with the keyboard visible, open wide, then reverse before the layout settles. | The same editor is reachable. The action stays above the keyboard or scrolls into view. A second pane appears only if both panes fit. |
+| System multitasking | Shrink the app into a tile without bending, then change posture. Park or replace it and return. | Retain the selected note if the list disappears. Check Back, keyboard focus and hit areas when restored. See [Android window modes](android.md#manufacturer-window-modes). |
+| Trifold | On supported hardware, go single → double → triple and back. Also jump directly between the smallest and largest states. Move the window across the second crease. | Compare every active crease with the current pane. Check the actual tap on the moved button. Verify supported states per model using the [HarmonyOS cases](harmonyos.md#huawei-cases-to-exercise). |
+| Restricted cover | Close onto a task card, notification, lock screen or guest view, then reopen. | Only supported actions and intended content appear. The full task is recoverable after unlock or reopening. Guest controls stop when sharing ends. |
+| WeChat Mini Program | Try resize alone, fold alone, then hide and show the page twice. Repeat without fold APIs. | Recheck the window and safe area. Verify the same visible action still targets the original item. Check for duplicate callbacks using the [WeChat guide](wechat.md). |
+
+Finish once and count one write. In separate runs cancel before submission (zero writes) and fail a save (draft retained, retry reachable). A screenshot can establish which item is visible. Verify input, focus and effects independently.
+
 ## Reproduce the boundary cases
 
 These are test inputs. Derive layout from the actual window and content.

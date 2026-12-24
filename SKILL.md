@@ -1,6 +1,6 @@
 ---
 name: fold-aware-design
-description: Design, build, or review iOS, Android, and web interfaces for foldable devices such as iPhone Duo, Pixel Fold, and Galaxy Z Fold or Flip. Use for hinge-aware layouts, tabletop or book postures, and keeping state across folding and unfolding.
+description: Design, build, or review foldable interfaces on iOS, Android, HarmonyOS (ArkUI), the web and WeChat Mini Programs (微信小程序). Use for hinge-aware layouts, book and tabletop postures, wide folds, trifolds, cover screens and state during folding or multi-window changes. Covers iPhone Duo, Pixel Fold, Galaxy Z Fold and Flip, Huawei, Xiaomi, vivo, HONOR and OPPO.
 ---
 
 # Fold-aware design
@@ -23,10 +23,12 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
 
 1. **Scope.** Which devices and platforms, which screens, and is the job a spec, an implementation, or a review? If the user has code, read it first. If the devices aren't stated, cover book-style foldables and mention what differs for flip phones.
 2. **Give the fold a job per screen** using the table below.
-3. **Read the platform reference** before writing code or naming an API. These APIs are recent and easy to misremember:
-   - iPhone Duo, SwiftUI, UIKit → `references/ios.md`
-   - Android, Compose, Views, Samsung, Pixel → `references/android.md`
-   - Websites, PWAs → `references/web.md`
+3. **Identify the runtime that owns the screen** from the project and read its reference before naming APIs. A device brand alone cannot tell you which code handles a resize.
+   - iPhone Duo, SwiftUI, UIKit → [iOS](references/ios.md)
+   - Android, Compose, Views → [Android](references/android.md), including Xiaomi, vivo, HONOR and OPPO window modes
+   - Native HarmonyOS, ArkTS, ArkUI → [HarmonyOS](references/harmonyos.md), including Huawei wide folds and trifolds
+   - WeChat Mini Programs on any host → [WeChat](references/wechat.md). For embedded web content, also check the web layout inside its own viewport.
+   - Websites, PWAs → [Web](references/web.md)
    - Flutter, React Native → use the method here, plus the native reference for what each platform expects
 4. **When reviewing existing code**, run `python3 "<skill-dir>/scripts/audit_fold.py" <source-dir>` with the directory containing this SKILL.md. Use `--json` for machine output or `--fail-on high` for CI. Inspect each match in context. A clean scan still needs a manual review.
 5. **Stay in the requested mode.** For each important task, start an action, change posture mid-action, then finish or cancel it. Use [interaction testing](references/interaction-testing.md) to choose a relevant case. For a spec, describe the expected result. For a review or implementation, report what you could verify.
@@ -53,7 +55,9 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
 
 **Move little.** Keep the same controls and move only what the bend covers. For a two-plane layout, reuse the same areas when flat so only the divider needs to move. Respect reduced motion and handle a reversal before the transition finishes.
 
-**Ask the platform where the fold is.** Get position, direction, and whether it is active from the API, every time the window changes. Don't assume the middle of the screen (the app may be in a split-screen half), don't infer fold direction from device orientation, and don't hardcode a crease width or a hinge-angle range. Published numbers like "75° to 135°" or "16 above, 40 below" come from particular vendors and don't transfer.
+**Use the current app window.** A bend can put an app into a smaller tile or remove it from view. A window can also move or resize with no posture change. Recheck the available space on either change and on return. Preserve the selected item when the list no longer fits.
+
+**Use reported fold geometry when available.** Check every active crease that crosses the container. A posture label alone gives no position. If the runtime exposes no geometry, keep the responsive layout usable and flag placement for device testing. Never guess the midpoint, crease width or hinge angle.
 
 **Fold direction decides the pose.** A fold running left-right gives an upright half and a flat half (tabletop, laptop). A fold running top-bottom gives two side-by-side pages (book). Flip phones held normally are the first kind. Book-style phones can be either, depending on rotation, so handle both.
 
@@ -61,11 +65,11 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
 
 **Start with platform containers and verify the result.** Check the label, full hit area and focus ring of each critical action, including native dialogs, menus and floating controls. If they cross the bend or gap, fit the existing surface into a usable pane and preserve focus.
 
-**Reading order follows the task.** With content on two planes, check that VoiceOver or TalkBack finishes one side before crossing, and that large text still fits in a half-height pane.
+**Reading order follows the task.** Check the platform screen reader and keyboard order in each pane, then across panes. Verify that large text still fits in a half-height pane.
 
-## Where Apple and Google differ
+## Choosing a layout strategy
 
-The two platforms want different things. One spec for both needs a column for each.
+For native iOS and Android work, compare the following defaults. On HarmonyOS check whether the current ArkUI container can enter hover mode. In a Mini Program start with the WeChat window and treat fold state as optional.
 
 | | iPhone Duo | Android foldables |
 |---|---|---|
@@ -96,10 +100,10 @@ Job of the fold: <one phrase, or "none, because ...">
 | Split screen beside another app | | |
 
 Carries across every change: <scroll position, draft, playback time, selection, focus>
-Platform notes: <where iPhone Duo and Android differ>
+Platform notes: <differences between the requested runtimes and supported window modes>
 ```
 
-Mark unsupported cases as such. Write "same as open, flat" where that is true. Include one mid-task transition and its expected outcome for each important task.
+Adapt the rows to the target. Include supported intermediate trifold states, a card-only cover or a parked window where relevant. Distinguish unsupported from unverified states. Include a mid-task transition and expected outcome for each important task.
 
 Keep the spec to the length asked for; count words when there is a limit (a page is roughly 500). When space is tight, give full tables only to the screens where the fold has a job, cover the rest in one line each ("scrolls, no fold layout, resizes to N columns"), and drop API detail the engineers will find in the docs. Never drop the "carries across" line or the platform differences.
 
@@ -115,7 +119,7 @@ Keep the spec to the length asked for; count words when there is a limit (a page
 - [ ] Half open in both fold directions, nothing tappable or essential sits in the bend.
 - [ ] Actions work flat and on supported cover layouts. Check playback or recording against the app's background policy.
 - [ ] Each layer 3 screen has a named job for the fold, and screens without one were left alone.
-- [ ] In a split-screen half the layout still works, including when the fold isn't in the window.
+- [ ] A resized or restored window works with zero, one or multiple creases crossing it. Check a resize without folding and a fold without resizing where supported.
 - [ ] New APIs are gated by version or feature detection, with a working layout underneath.
 - [ ] Largest text size and screen reader order checked in the half-open layout.
 

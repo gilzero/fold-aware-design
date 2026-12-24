@@ -154,8 +154,21 @@ The standard `calculatePaneScaffoldDirective(...)` defaults to one pane at mediu
 
 - **Book-style (Pixel Fold line, Galaxy Z Fold).** The fold is usually vertical as held, so tabletop needs a rotation. Inner displays vary from near-square to wide.
 - **Flip-style (Galaxy Z Flip, Razr).** The fold is horizontal as held. Open, it's a tall phone with compact width, so tabletop is the only posture that matters and list-detail rarely fits. The outer screen is small and has its own rules; check the maker's documentation.
-- **Trifolds.** More than one fold can be reported. Don't assume `firstOrNull()` is the only one; pick the fold that crosses your container.
-- **HarmonyOS.** A separate platform with its own APIs (`FolderStack`, `FoldSplitContainer`, crease region queries). This file doesn't cover it.
+- **Trifolds.** Check every reported feature against your container. A narrower window can see zero, one or multiple dividers. The tabletop sample above handles one horizontal divider only.
+- **Other runtimes.** Follow the code running the page. See [native HarmonyOS](harmonyos.md) or [WeChat Mini Programs](wechat.md) where applicable.
+
+### Manufacturer window modes
+
+Use these as device tests. The system owns the gestures. Keep app layout driven by the current window and relevant folding features. Record the OS build, feature settings and whether the app is eligible. Labels and behavior below come from mainland China product pages checked 24 December 2026.
+
+| Target | Transition to exercise | Expected app behavior |
+|---|---|---|
+| [Xiaomi 18 Fold](https://www.mi.com/prod/xiaomi-18-fold/specs) | Type on the short cover, unfold into the wide window, rotate, then resize with another app. | Allow an extra pane only if both dimensions and content fit. Keep the focused field and action reachable with large text and the keyboard open. |
+| [vivo X Fold6](https://www.vivo.com.cn/vivo/xfold6/) | Swipe in from the bottom right for 串行模式. A slight bend or three-finger swipe up can switch to 多分屏. The system prioritizes up to four active, eligible apps. | Let the list collapse while the current detail stays selected. Try both remaining visible in a tile and returning after the app is left out. Preserve the draft and Back destination. |
+| [HONOR Magic V6](https://www.honor.com/cn/phones/honor-magic-v6/tips/) | In 自由屏 drag a divider to the edge, then recall the parked app. Repeat after swapping panes. | Recheck bounds and overlays even if posture stays the same. On return, restore the item and selection without stealing focus from a different active app. |
+| [OPPO Find N6](https://www.oppo.com/cn/smartphones/series-find-n/find-n6/) | In 全景自由窗 resize a floating app. With the floating-window gesture and swap option enabled, double-tap to exchange it with the full-screen app and back. | Keep one session and check that taps follow the new bounds. Some apps lack free resizing or swapping. Record unsupported cases separately. |
+
+Repeat a resize with an external keyboard. Check Tab and Shift+Tab order, directional focus and TalkBack separately. Use the [Compose focus traversal guide](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-traversal) for keyboard behavior. An emulator resize tests the app's response to bounds changes. Verify the manufacturer's gestures on the target software.
 
 ## Testing
 

@@ -28,6 +28,7 @@ MAX_BYTES = 2_000_000
 
 SWIFT = {".swift", ".m", ".mm"}
 KOTLIN = {".kt", ".java"}
+ARKTS = {".ets"}
 MANIFEST = {".xml"}
 CSS = {".css", ".scss", ".sass", ".less", ".pcss", ".html", ".vue", ".svelte", ".astro"}
 JS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".html", ".vue", ".svelte", ".astro"}
@@ -107,6 +108,25 @@ RULES = [
      r"TYPE_HINGE_ANGLE",
      "Hinge sensor range and accuracy vary by device.",
      "Use FoldingFeature state and orientation for layout."),
+    # Native ArkUI
+    ("arkui-first-crease", ARKTS, "medium", "fold-safe",
+     r"\bcreaseRects\s*(?:\?\.)?\s*\[\s*0\s*\]",
+     "The first crease may be outside the pane or another crease may cross it.",
+     "Check every relevant rectangle on the window's display, including an empty result."),
+    ("arkui-display-size", ARKTS, "medium", "resizes",
+     r"\bdisplay\.getDefaultDisplaySync\(\)\s*\??\.(?:width|height)\b",
+     "Default display dimensions can exceed the current app window.",
+     "For layout, measure the current window or component and update it on resize."),
+    # WeChat Mini Programs
+    ("wechat-screen-size", JS, "medium", "resizes",
+     (r"\bwx\.(?:getWindowInfo|getSystemInfoSync)\(\)\s*\??\.screen(?:Width|Height)\b"
+      r"|\{[^{}]{0,240}?\bscreen(?:Width|Height)\b[^{}]{0,240}\}\s*=\s*wx\.(?:getWindowInfo|getSystemInfoSync)\(\)"),
+     "Screen dimensions can differ from the Mini Program's available space.",
+     "For layout, refresh windowWidth and windowHeight on page show and resize."),
+    ("wechat-remove-all-listeners", JS, "medium", "resizes",
+     r"\bwx\.off(?:FoldStateChange|WindowResize)\s*\(\s*\)",
+     "Removing every listener can stop other pages responding to window or fold changes.",
+     "Unsubscribe only the callback registered by this page."),
     # Web
     ("web-legacy-fold-css", CSS, "high", "fold-safe",
      r"@media[^{]*\((?:screen-spanning|spanning|screen-fold-posture)\s*:|env\(\s*fold-",
@@ -199,7 +219,21 @@ def scan_text(text, path):
                 add("android-onpause-media", "medium", "resizes", m.start(),
                     "Stops media in onPause, but a visible app can be paused.",
                     "Check visibility, configuration changes and background policy before stopping playback or camera access.")
-    if os.path.basename(path) in {"app.json"} or os.path.basename(path).startswith("app.config."):
+    if os.path.basename(path) == "app.json":
+        # Expo and other runtimes also use app.json.
+        root = os.path.dirname(path)
+        if any(os.path.isfile(os.path.join(root, name)) for name in ("app.wxss", "project.config.json")):
+            try:
+                config = json.loads(text)
+            except json.JSONDecodeError:
+                print(f"Skipped WeChat configuration check for invalid JSON in {path}", file=sys.stderr)
+            else:
+                if (isinstance(config, dict) and isinstance(config.get("pages"), list)
+                        and config.get("resizable") is not True):
+                    add("wechat-resizable", "medium", "resizes", text.index("{"),
+                        "The Mini Program has no enabled root resizable setting.",
+                        'Set "resizable": true at the root of app.json and test narrow and wide windows.')
+    if os.path.basename(path) == "app.json" or os.path.basename(path).startswith("app.config."):
         for m in re.finditer(r"[\"']?orientation[\"']?\s*:\s*[\"'](?:portrait|landscape)[\"']", clean):
             add("expo-orientation-lock", "medium", "resizes", m.start(),
                 "Orientation lock.", "Use \"default\" and lay out for the window size.")

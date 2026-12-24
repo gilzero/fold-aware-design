@@ -1,10 +1,10 @@
 # fold-aware-design
 
-Design, build and review apps and websites for foldable devices, including iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, and trifolds. This skill works with Claude Code, OpenAI Codex, Gemini CLI and Google Antigravity.
+Design, build and review iOS, Android and HarmonyOS apps, websites and WeChat Mini Programs on foldable phones. Covers iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, Huawei, Xiaomi, vivo, HONOR and OPPO. Works with Claude Code, OpenAI Codex, Gemini CLI and Google Antigravity.
 
 **What should change when the screen bends?** A video player can keep the picture upright and move controls to the half resting on the table. A settings list can keep scrolling as usual. In both cases, the user should be able to finish what they started.
 
-**Version 1.0.3** adds [mid-task interaction checks](references/interaction-testing.md) for modal focus, keyboards, cover-screen continuity and reduced motion. It also corrects the Android two-pane example for short windows.
+**Version 1.0.4** adds [HarmonyOS](references/harmonyos.md) and [WeChat Mini Program](references/wechat.md) guidance, five source checks and [multitasking tests](references/android.md#manufacturer-window-modes) for Xiaomi, vivo, HONOR and OPPO.
 
 ## Quick install
 
@@ -20,7 +20,7 @@ Start a new agent session in your project and try this review, or jump to the [r
 
 > Review this video lesson screen for Pixel Fold and iPhone Duo. What happens if I fold the phone while typing a note? Check playback, focus and the draft. Give me the three most important fixes with file and line numbers.
 
-The optional code audit uses Python 3 and its standard library.
+The optional audit uses Python 3 and its standard library. From a checkout, run `python3 scripts/audit_fold.py <source-dir> --json`. Review each match in context and [test the interaction](references/interaction-testing.md) on the target device.
 
 ## Install for all your projects
 
@@ -86,9 +86,13 @@ Preserve the existing design language and backward compatibility.
 ### Improve an Android app
 
 ```text
-$fold-aware-design Optimize this Android app for Pixel Fold and Galaxy Z Fold.
-Implement adaptive layouts, tabletop mode, book posture and seamless transitions between displays.
+$fold-aware-design Optimize this app for Pixel Fold, Galaxy Z Fold and vivo X Fold6.
+Keep the selected note when the list collapses into a tile. Test tabletop mode and returning from another app.
 ```
+
+### Review Chinese foldables
+
+> $fold-aware-design Review the ArkUI app and WeChat Mini Program separately on Huawei Pura X Max and Mate XT. Start a Chinese draft on the cover. Open directly to the largest screen, then tap Save. Verify the same note, selection and one write. List any checks that still need hardware.
 
 ### Optimize a website
 
@@ -124,26 +128,22 @@ Fix any lost drafts or focus. Verify that Save writes once and cancelling before
 
 ## What it covers
 
-- **Design specs** cover the open screen, both fold directions, split screen, cover continuity and return after lock.
-- **Implementation** covers SwiftUI and UIKit, Jetpack Compose and Views, CSS and JavaScript.
-- **Reviews** rank findings by severity and include a script that scans for patterns that break on foldables.
-
 | Path | Purpose |
 | --- | --- |
-| `SKILL.md` | The method, shared rules and checklist |
-| `references/ios.md` | iPhone Duo: arrangement views, reserved regions, hinge, vertical bars |
-| `references/android.md` | Window size, posture, tabletop, pane scaffolds, state |
-| `references/web.md` | Viewport segments, native dialogs and device posture |
+| [Skill](SKILL.md) | Design specs, implementation and reviews ranked by severity |
+| [iOS](references/ios.md) | iPhone Duo, SwiftUI and UIKit |
+| [Android](references/android.md) | Compose, Views, tabletop and manufacturer window modes |
+| [HarmonyOS](references/harmonyos.md) | ArkUI, display changes, multiple creases and cover controls |
+| [WeChat](references/wechat.md) | Mini Program sizing, optional fold APIs and verifying taps |
+| [Web](references/web.md) | Viewport segments, native dialogs and device posture |
 | [Interaction tests](references/interaction-testing.md) | Change posture mid-task and verify the outcome |
-| `scripts/audit_fold.py` | Read-only source scan, standard library only |
-| `bin/install.js` | The installer |
+| [Source audit](scripts/audit_fold.py) | Read-only scan, including ArkTS and WeChat checks |
 
 ## What has been checked
 
 - The Swift samples typecheck against the iOS 27.3 SDK. An app built with this skill was run in the iPhone Duo simulator: closed, open, and half open in both directions.
 - Kotlin snippets compiled against Material 3 Adaptive 1.3.0 and the Android 36 platform jar with app-specific types stubbed. A full app build requires `compileSdk` 37 and Android Gradle Plugin 9.1.
 - Chromium emulation covered dialog placement, keyboard focus, scrolling and dismissal. Physical foldables remain untested.
+- The WeChat example ran with simulated client APIs in Bun and a Chromium test page. It retained text selection through five window changes. ArkUI guidance is based on documentation and source review.
 
-Platform references link to the sources checked in December 2026. See [AGENTS.md](AGENTS.md) for maintenance, testing and packaging.
-
-[MIT license](LICENSE)
+Platform sources checked in December 2026. [Maintenance](AGENTS.md) · [MIT license](LICENSE)

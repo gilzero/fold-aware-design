@@ -1,4 +1,6 @@
+# @file: openai.yaml
+# @desc: describe foldable design skill
 interface:
   display_name: "Fold-aware Design"
-  short_description: "Design, build and review apps for foldable devices"
-  default_prompt: "Use $fold-aware-design to make this app work well on foldable phones."
+  short_description: "Design and review foldable apps, websites and Mini Programs"
+  default_prompt: "Use $fold-aware-design to check how this interface handles folding and resizing during a task."

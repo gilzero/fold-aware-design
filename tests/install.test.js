@@ -50,7 +50,8 @@ test('dry runs, installs, reinstalls and removes an intact copy', () => {
   expect(run().status).toBe(0)
   expect(run('--uninstall', '--dry-run').status).toBe(0)
   for (const name of ['SKILL.md', 'LICENSE', 'agents/openai.yaml', 'scripts/audit_fold.py',
-    'references/android.md', 'references/ios.md', 'references/web.md', 'references/interaction-testing.md']) {
+    'references/android.md', 'references/harmonyos.md', 'references/ios.md', 'references/web.md',
+    'references/wechat.md', 'references/interaction-testing.md']) {
     expect(readFileSync(join(target, name))).toEqual(readFileSync(join(root, name)))
   }
   expect(run('--uninstall').status).toBe(0)
