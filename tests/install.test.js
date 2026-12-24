@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
@@ -7,6 +7,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { version } from '../package.json'
+
+// Each installer case launches several CLI processes.
+setDefaultTimeout(30_000)
 
 const root = dirname(import.meta.dir)
 let project
@@ -46,7 +49,8 @@ test('dry runs, installs, reinstalls and removes an intact copy', () => {
   expect(readFileSync(join(target, '.version'), 'utf8').trim()).toBe(version)
   expect(run().status).toBe(0)
   expect(run('--uninstall', '--dry-run').status).toBe(0)
-  for (const name of ['SKILL.md', 'LICENSE', 'agents/openai.yaml', 'scripts/audit_fold.py', 'references/android.md']) {
+  for (const name of ['SKILL.md', 'LICENSE', 'agents/openai.yaml', 'scripts/audit_fold.py',
+    'references/android.md', 'references/ios.md', 'references/web.md', 'references/interaction-testing.md']) {
     expect(readFileSync(join(target, name))).toEqual(readFileSync(join(root, name)))
   }
   expect(run('--uninstall').status).toBe(0)

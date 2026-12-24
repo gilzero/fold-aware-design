@@ -1,6 +1,6 @@
 {
   "name": "fold-aware-design-skill",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Agent skill for designing, building and reviewing apps and websites on foldable devices",
   "license": "MIT",
   "private": true,

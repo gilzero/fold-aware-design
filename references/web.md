@@ -2,9 +2,11 @@
 
 Checked on 22 December 2026 (sources at the end). Items marked † come from general knowledge, not pages read for this guide.
 
+[API overview](#what-each-api-tells-you) · [Layouts](#patterns) · [Native dialogs](#native-dialogs-and-floating-controls) · [Safari](#safari-on-iphone-duo) · [Testing](#testing)
+
 ## Start from responsive
 
-A site that adapts to any width already works on foldables. Fold APIs add polish on top, and today many visitors don't have them:
+A responsive layout is the baseline. A centered action can still land in a hinge gap. Enhance placement where the browser exposes segments and keep the ordinary layout usable without them.
 
 | Browser | Device Posture | Viewport Segments |
 |---|---|---|
@@ -59,20 +61,67 @@ Player in laptop pose:
 - Segment values are measured from the viewport. The grid has to start at the viewport edge and span it, or you must subtract its offset. A centered `max-width` wrapper or a sidebar outside the grid puts the gap in the wrong place.
 - Give every `env()` a fallback, even inside the media query. It costs nothing and survives copy and paste.
 - Leave long scrolling articles alone. Splitting one into two columns makes people scroll up to continue reading. Two columns suit paged content.
-- Move dialogs and floating buttons off the fold only when they are custom. Centered modals are the common offender.
+- A fold can change the panes without a window `resize` event. Use a `ResizeObserver` on each map, chart, canvas or video container to trigger a redraw when its size changes. Preserve the DOM across states.
 
-JavaScript, for canvas or measured layouts:
+## Native dialogs and floating controls
 
-```js
-const segments = () => window.viewport?.segments ?? [];
-const update = () => layout(segments());
-navigator.devicePosture?.addEventListener('change', update);
-window.addEventListener('resize', update);
+Check every critical overlay, including HTML `<dialog>`. Inspect its labels, full hit areas and focus outlines. A modal can keep focus while a button sits in a gap. Leave room beside a zero-width crease too.
+
+Keep the same labeled dialog and call `showModal()` once per opening. Prefer the opener's segment when it fits. Otherwise use the largest suitable segment and let long content scroll. With one segment or no API, return to ordinary placement.
+
+```css
+dialog:modal {
+  position: fixed;
+  box-sizing: border-box;
+  margin: auto;
+  inset: var(--pane-inset, 0);
+  max-width: calc(var(--pane-width, 100%) - 2rem);
+  max-height: calc(var(--pane-height, 100%) - 2rem);
+  overflow: auto;
+  scroll-padding: 0.5rem;
+}
 ```
 
-**Folding doesn't resize the window.** Panes change size with no `resize` event, so maps, canvases, charts, and video players inside them stay stretched or cut off. Watch the container with a `ResizeObserver` and tell the library to redraw.
+Call `openDialog(dialog, opener, fits)` from the trigger. Have `fits(rect)` check the minimum usable width and height of this dialog, including margins, in CSS pixels. If no segment fits, reflow the content for the largest one.
 
-One segment, or none, means lay out normally. Keep the same DOM across states so scroll, focus, video, and form input survive.
+```js
+function openDialog(dialog, opener, fits) {
+  function place() {
+    const panes = window.viewport?.segments ?? [];
+    const style = dialog.style;
+    if (panes.length < 2) {
+      for (const key of ['inset', 'width', 'height']) style.removeProperty('--pane-' + key);
+    } else {
+      const rect = opener.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const usable = panes.filter(fits);
+      const pane = usable.find(p => x >= p.left && x < p.right && y >= p.top && y < p.bottom)
+        ?? (usable.length ? usable : panes).reduce((a, b) =>
+          a.width * a.height >= b.width * b.height ? a : b);
+      const edges = [pane.top, innerWidth - pane.right, innerHeight - pane.bottom, pane.left];
+      style.setProperty('--pane-inset', edges.map(v => v + 'px').join(' '));
+      style.setProperty('--pane-width', pane.width + 'px');
+      style.setProperty('--pane-height', pane.height + 'px');
+    }
+    const focus = document.activeElement;
+    if (dialog.contains(focus)) focus.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  place();
+  dialog.showModal();
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  window.addEventListener('resize', place, options);
+  navigator.devicePosture?.addEventListener('change', place, options);
+  for (const axis of ['horizontal', 'vertical']) {
+    matchMedia('(' + axis + '-viewport-segments: 2)').addEventListener('change', place, options);
+  }
+  dialog.addEventListener('close', () => events.abort(), { once: true });
+}
+```
+
+Match scroll padding to the focus outline and its offset. This example watches two-pane transitions. For other segment counts, watch those queries too. Keep safe-area and keyboard insets in the usable bounds where needed. Check Tab, Escape and focus return on dismissal. If the trigger disappears, focus the next logical control.
 
 ## Old syntax to replace
 
@@ -87,11 +136,14 @@ One segment, or none, means lay out normally. Keep the same DOM across states so
 
 ## Testing
 
+- Open a native dialog, fold without resizing, then dismiss with Escape. Check placement and focus before and after as described in [interaction testing](interaction-testing.md). In Chromium 159 the sample kept Continue in the opener's pane and returned focus on Escape.
 - Chrome DevTools device mode has foldable presets with a posture toggle†.
 - To script it in Chromium (Playwright or Puppeteer), send the DevTools command `Emulation.setDeviceMetricsOverride` with `displayFeature: {orientation: "vertical", offset: 440, maskLength: 0}` and `devicePosture: {type: "folded"}`, then compare `getBoundingClientRect()` of the panes with the offset. `orientation: "vertical"` is book, `"horizontal"` is laptop. Try a nonzero `maskLength` too. Confirm that `window.viewport.segments.length` is 2 first, or the test proves nothing. The CSS patterns above passed this check.
 - iPhone Duo simulator from Xcode 27.1 Device Hub. The flags are in Settings > Apps > Safari > Advanced > Feature Flags. Test with them off first, since that is what visitors have.
 
 ## Sources
 
+- [Viewport segments](https://developer.mozilla.org/en-US/docs/Web/API/Viewport/segments)
+- [Modal dialog keyboard and focus behavior](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 - WebKit features for Safari 27.1: https://webkit.org/blog/18486/webkit-features-for-safari-27-1/
 - Browser versions: https://azukiazusa.dev/en/blog/device-posture-viewport-segments/

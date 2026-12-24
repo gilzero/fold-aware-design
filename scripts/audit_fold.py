@@ -198,7 +198,7 @@ def scan_text(text, path):
             if re.search(r"(?i)(?:player|camera)\w*\??\.(?:pause|stop|release|close|unbindAll)\s*\(", body):
                 add("android-onpause-media", "medium", "resizes", m.start(),
                     "Stops media in onPause, but a visible app can be paused.",
-                    "Move it to onStop.")
+                    "Check visibility, configuration changes and background policy before stopping playback or camera access.")
     if os.path.basename(path) in {"app.json"} or os.path.basename(path).startswith("app.config."):
         for m in re.finditer(r"[\"']?orientation[\"']?\s*:\s*[\"'](?:portrait|landscape)[\"']", clean):
             add("expo-orientation-lock", "medium", "resizes", m.start(),

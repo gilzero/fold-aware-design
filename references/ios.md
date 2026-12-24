@@ -1,6 +1,6 @@
 # iPhone Duo: SwiftUI and UIKit
 
-Checked against Apple's pages on 22 December 2026 (sources at the end). The snippets typecheck in Swift 6 mode against the iOS 27.3 SDK (23 December 2026); a fuller version of the split view pattern was also run in the iPhone Duo simulator, folded both ways.
+Checked against Apple's pages on 22 December 2026 (sources at the end). The snippets typechecked in Swift 6 mode against the iOS 27.3 SDK on 24 December 2026. An earlier version of the split view pattern ran in the iPhone Duo simulator, folded both ways.
 
 Contents: [Ground rules](#ground-rules) · [Choosing a tool](#choosing-a-tool) · [ArrangementView](#arrangementview) · [ReservedRegion](#reservedregion) · [List, detail, and video together](#list-detail-and-video-together) · [Hinge](#hinge) · [Vertical bars](#vertical-bars) · [State and windows](#state-and-windows) · [Camera and outer display](#camera-and-outer-display) · [Testing](#testing) · [Sources](#sources)
 
@@ -22,7 +22,7 @@ Contents: [Ground rules](#ground-rules) · [Choosing a tool](#choosing-a-tool) �
 | One view layered over another, like controls on video (a `ZStack` today) | `ArrangementView`, `.overlay` |
 | Floating palette, HUD, custom grid, custom `Layout` | `ReservedRegion` |
 | Animation or sound that follows the bend | `onHingeChange` / `UIHingeInteraction` |
-| Alerts, sheets, menus, popovers | Nothing. The system moves them |
+| Alerts, sheets, menus, popovers | Start with system placement. Check labels, hit areas and focus after a fold, including custom content inside the presentation |
 
 ## ArrangementView
 
@@ -77,16 +77,24 @@ arrangement.updateArrangement(.overlay)
 Two kinds: `.division` (the fold) and `.occlusion` (cameras, Dynamic Island, window controls).
 
 ```swift
-GeometryReader { proxy in
-    let folds = proxy.reservedRegions(kind: .division).filter(\.isActive)
-    CanvasView()
-        .overlay(alignment: .topLeading) {
-            ToolPalette()
-                .frame(width: palette.width, height: palette.height)
-                .offset(x: palette.minX, y: palette.minY)
-                .offset(clearance(for: palette, folds: folds.map(\.frame)))
+@available(iOS 27.1, *)
+struct CanvasScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let palette: CGRect
+
+    var body: some View {
+        GeometryReader { proxy in
+            let folds = proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
+            CanvasView()
+                .overlay(alignment: .topLeading) {
+                    ToolPalette()
+                        .frame(width: palette.width, height: palette.height)
+                        .offset(x: palette.minX, y: palette.minY)
+                        .offset(clearance(for: palette, folds: folds))
+                        .animation(reduceMotion ? nil : .snappy, value: folds)
+                }
         }
-        .animation(.snappy, value: folds.map(\.id))
+    }
 }
 
 /// Zero unless the frame overlaps the fold; otherwise the shortest slide to the nearer side.
@@ -114,7 +122,9 @@ UIKit: `view.reservedRegions(kind: .division, options: [])`, read in `layoutSubv
 `NavigationSplitView` handles list and detail, and `ArrangementView` can't go inside it. When a detail screen also needs two planes, read the fold inside the detail column and place the two views yourself:
 
 ```swift
+@available(iOS 27.1, *)
 struct LessonDetail<Video: View, Controls: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var video: Video
     @ViewBuilder var controls: Controls
 
@@ -129,9 +139,9 @@ struct LessonDetail<Video: View, Controls: View>: View {
                 video.frame(height: top)
                 ScrollView { controls }
                     .frame(height: max(size.height - top - gap, 0))
-                    .defaultScrollAnchor(.bottom, for: .sizeChanges)   // keeps a focused field above the keyboard
+                    .defaultScrollAnchor(.bottom, for: .sizeChanges)
             }
-            .animation(.snappy, value: fold)
+            .animation(reduceMotion ? nil : .snappy, value: fold)
         }
     }
 }
@@ -140,9 +150,9 @@ struct LessonDetail<Video: View, Controls: View>: View {
 - `reservedRegions` works inside a split view column and reports the fold in that column's coordinates.
 - With both columns showing and the fold running top to bottom, the split view moves its own column edge onto the fold. The detail needs no work there. With the list hidden, the detail spans the fold, so handle that direction too.
 - The size checks matter: a fold that only grazes the column's edge leaves a sliver on one side. Use the larger side whole.
-- Keep both views at one call site and change only their frames. Text focus then survives opening and closing.
+- Keep both views at one call site. With Reduce Motion on, apply the new geometry immediately. Reverse a fold mid-transition and verify the same field or action retains focus and a single tap fires once.
 - Flat and upright, the inner display is taller than wide. Stack video over controls there; side by side squeezes the picture into a strip.
-- In tabletop pose the keyboard covers the flat half, which is where the controls are. Let that half scroll.
+- A bottom scroll anchor alone cannot guarantee caret visibility. Keep the editor and its action reachable as the keyboard rises. If the lower pane disappears behind it, move the same editing controls into visible space above the keyboard.
 
 ## Hinge
 
@@ -154,7 +164,7 @@ struct LessonDetail<Video: View, Controls: View>: View {
 ```
 
 - Status is `.closed`, `.partiallyOpen`, or `.fullyOpen`; UIKit adds `.unknown`. SwiftUI's angle is an `Angle`; UIKit's is radians.
-- For effects and interactions only. Update rate and precision aren't guaranteed, so nothing should depend on hitting an exact angle.
+- For effects and interactions only. Suppress decorative motion when `accessibilityReduceMotion` is true. Update rate and precision aren't guaranteed, so nothing should depend on hitting an exact angle.
 - Layout code such as `if angle < 120 { twoPane }` should become an arrangement view or an active-region check.
 
 ## Vertical bars
@@ -194,6 +204,7 @@ On the outer display, and on the inner display in landscape, the system stacks t
 
 ## Sources
 
+- [SwiftUI Reduce Motion](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducemotion)
 - HIG, Designing for iPhone Duo: https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo
 - Preparing your app for iPhone Duo: https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo
 - Adjusting bar behavior on iPhone Duo: https://developer.apple.com/documentation/technologyoverviews/adjusting-bar-behavior-on-iphone-duo

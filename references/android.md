@@ -19,15 +19,18 @@ Pick the adaptive library version before writing code, because the entry point c
 | 1.2.0 | `compileSdk` 35, AGP 8.6 | `currentWindowAdaptiveInfo()` |
 | 1.3.0 | `compileSdk` 37, AGP 9.1 | `currentWindowAdaptiveInfoV2()` |
 
-Use the version the project can already build. Artifacts are `adaptive`, `adaptive-layout`, and `adaptive-navigation`; `FoldingFeature` comes from `androidx.window:window`. The samples below use 1.3.0 names.
+Use the version the project can already build. The examples use Adaptive 1.3.0 (`adaptive`, `adaptive-layout` and `adaptive-navigation`), `FoldingFeature` from `androidx.window:window` and `androidx.window.core.layout.WindowSizeClass` for both breakpoints.
 
 ```kotlin
 val info = currentWindowAdaptiveInfoV2()
-val twoPane = info.windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
+val twoPane = info.windowSizeClass.isAtLeastBreakpoint(
+    WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+    WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND,
+)
 val tabletop = info.windowPosture.isTabletop
 ```
 
-**Many unfolded phones are medium width, not expanded.** The expanded breakpoint is 840 dp, and inner displays are often narrower than that in at least one rotation or at larger display-size settings. A two-pane layout that waits for expanded shows a single stretched pane on those devices, which is a common cause of "it looks like a big phone when I unfold it". Use the medium breakpoint (600 dp) for two panes on foldables, and check both rotations. Also require medium height (480 dp), or a phone or flip held sideways gets two cramped panes.
+Many unfolded phones fall below the expanded width breakpoint (840 dp). For list and detail, try two panes from 600 dp wide and 480 dp high. At 700 × 400 dp keep one pane. At 700 × 600 dp use two only if the content fits on both sides, including with large text.
 
 Choose panes and navigation from the window size class, then adjust for posture. Don't use device type, physical screen metrics, or orientation: in split screen a window on an unfolded phone is phone-sized.
 
@@ -37,16 +40,14 @@ Choose panes and navigation from the window size class, then adjust for posture.
 
 ```kotlin
 val folds by collectFoldingFeaturesAsState()
-val fold = folds.firstOrNull()
-
-val halfOpen = fold?.state == FoldingFeature.State.HALF_OPENED
-val tabletop = halfOpen && fold?.orientation == FoldingFeature.Orientation.HORIZONTAL
-val book     = halfOpen && fold?.orientation == FoldingFeature.Orientation.VERTICAL
+val halfOpen = folds.filter { it.state == FoldingFeature.State.HALF_OPENED }
+val tabletop = halfOpen.any { it.orientation == FoldingFeature.Orientation.HORIZONTAL }
+val book = halfOpen.any { it.orientation == FoldingFeature.Orientation.VERTICAL }
 ```
 
 | Property | Meaning for layout |
 |---|---|
-| `state` | `FLAT` or `HALF_OPENED`. There is no closed value: closed, the window moves to the outer display and has no feature |
+| `state` | `FLAT` or `HALF_OPENED`. There is no closed value. A missing feature alone cannot tell you whether the app continued on the cover |
 | `orientation` | Direction of the fold line within the window. Always check it; half-open alone doesn't say which pose |
 | `isSeparating` | The window is really two areas. Always true when half open, and true on dual-screen devices even when `FLAT` |
 | `occlusionType` | `FULL` means content under the hinge can't be seen. `NONE` means it can |
@@ -62,55 +63,62 @@ In Compose, `info.windowPosture.hingeList` carries the same bounds, direction, a
 
 ## Tabletop
 
-Video on the upright half, controls on the flat half, split at the real fold position:
+This example assumes an edge-to-edge player filling the window with one horizontal divider. Read the window height before keyboard insets. Let the controls handle insets once, during layout. Pass the minimum usable height of the editor and its action at the current text size as `minRowHeight`.
 
 ```kotlin
 @Composable
-fun PlayerScreen(player: Player, fold: FoldingFeature?) {
-    var top by remember { mutableIntStateOf(0) }
+fun PlayerScreen(player: Player, folds: List<FoldingFeature>, editing: Boolean, minRowHeight: Dp) {
+    val height = LocalWindowInfo.current.containerSize.height
+    val split = folds.firstOrNull {
+        it.isSeparating && it.orientation == FoldingFeature.Orientation.HORIZONTAL &&
+            it.bounds.top > 0 && it.bounds.bottom < height
+    }?.bounds
     val density = LocalDensity.current
-    var height by remember { mutableIntStateOf(0) }
-    val tabletop = fold != null && fold.isSeparating &&
-        fold.orientation == FoldingFeature.Orientation.HORIZONTAL &&
-        fold.bounds.top > top && fold.bounds.bottom < top + height   // the fold crosses this container
-
-    Box(Modifier.fillMaxSize().onGloballyPositioned {
-        top = it.positionInWindow().y.roundToInt()
-        height = it.size.height
-    }) {
-        val upper = if (tabletop) with(density) { (fold!!.bounds.top - top).toDp() } else null
-        val gap   = if (tabletop) with(density) { fold!!.bounds.height().toDp() } else 0.dp
-
-        // Same call site in both postures, so the surface isn't recreated.
-        VideoSurface(player, if (upper != null) Modifier.fillMaxWidth().height(upper) else Modifier.fillMaxSize())
+    val safe = WindowInsets.safeDrawing
+    Box(Modifier.fillMaxSize()) {
+        val picture = if (split == null) Modifier.fillMaxSize()
+            else Modifier.fillMaxWidth().height(with(density) { split.top.toDp() })
+        VideoSurface(player, picture)
         Controls(
             player,
-            autoHide = !tabletop,
-            modifier = if (upper != null) Modifier.padding(top = upper + gap).fillMaxSize()
-                       else Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            autoHide = split == null && !editing,
+            modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val bottom = minOf(constraints.maxHeight, height - safe.getBottom(this))
+                val below = split != null && bottom - split.bottom >= minRowHeight.roundToPx()
+                val start = if (split != null && below) split.bottom else safe.getTop(this)
+                val end = if (split != null && !below) minOf(bottom, split.top) else bottom
+                val room = (end - start).coerceAtLeast(0)
+                val controls = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    controls.placeRelative(0, end - controls.height)
+                }
+            }.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
+                .verticalScroll(rememberScrollState()),
         )
     }
 }
 ```
 
-- Keep `VideoSurface` at one call site. Moving it between branches of an `if` recreates the surface and flashes black.
-- Give controls room to become a real control deck, and stop auto-hiding them, since they no longer cover anything.
+- Keep the surface and controls at stable call sites. While editing or separated, keep controls visible. Give the editor normal touch spacing and scroll its focused field and action into view.
 - **Give the player the whole window in tabletop.** If the list pane stays, the picture gets only part of the upright half. Drop to one pane while the fold is horizontal and separating, or put the list on the flat half beside the controls.
-- **Don't let the keyboard switch layouts.** It covers most of the flat half. Pick the layout from the window size and the fold, not from a height the keyboard has already shrunk, keep the picture where it is, and let the controls half scroll to the focused field. Moving everything to the upright half squeezes the picture to a thumbnail.
+- **Keep posture independent of the keyboard.** In an 840 px window with the fold at y = 420, a keyboard that leaves 400 px visible should only move the controls. If a row no longer fits below the fold, overlay the same scrollable controls above it. Keep the video frame fixed and check the caret and action after the move.
+- Avoid applying `imePadding()` to the parent as well. For a nested player, use its pre-inset bounds in window coordinates, check the fold actually crosses it and convert the visible edges to local coordinates.
 - Book posture works the same way with left and right.
 - Views: `ConstraintLayout` can follow the fold with a `ReactiveGuide`†, and `SlidingPaneLayout`† places panes around a separating fold.
 
 ## List and detail
 
-`ListDetailPaneScaffold`, `SupportingPaneScaffold`, and `NavigationSuiteScaffold` cover most apps. The scaffolds place panes around a vertical hinge according to a policy:
+`ListDetailPaneScaffold` and `SupportingPaneScaffold` place panes around a vertical hinge according to a policy. `NavigationSuiteScaffold` adapts the navigation controls.
+
+For a medium-width split, reuse `info` and `twoPane` from above. Set `contentFits` from the minimum usable pane sizes, including the hinge gap and current text scale.
 
 ```kotlin
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+val directive = calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(
+    info, verticalHingePolicy = HingePolicy.AvoidSeparating,
+)
 val navigator = rememberListDetailPaneScaffoldNavigator<ItemId>(
-    scaffoldDirective = calculatePaneScaffoldDirective(
-        currentWindowAdaptiveInfoV2(),
-        verticalHingePolicy = HingePolicy.AvoidSeparating,
-    )
+    scaffoldDirective = if (twoPane && contentFits) directive
+                        else directive.copy(maxHorizontalPartitions = 1),
 )
 ```
 
@@ -118,15 +126,16 @@ val navigator = rememberListDetailPaneScaffoldNavigator<ItemId>(
 
 **A lone pane is also kept to one side of a separating vertical fold.** If that pane does its own split, such as a player, give the scaffold `directive.copy(excludedBounds = emptyList())`.
 
-This default directive gives one pane at medium width. For two panes on narrower inner displays, use `calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(...)`, which takes the same arguments.
+The standard `calculatePaneScaffoldDirective(...)` defaults to one pane at medium width. Opt in to `ExperimentalMaterial3AdaptiveApi` on the enclosing composable if your version requires it.
 
 `AvoidSeparating` is the sensible default hinge policy. `AlwaysAvoid` keeps a pane boundary on the fold even when flat, which suits galleries of cards and wastes space for text. The library is still changing, with parts marked experimental, so check its release notes for the version in use.
 
 ## State
 
-- Folding, unfolding, and rotating are configuration changes. UI state goes in `rememberSaveable`, everything else in a `ViewModel` or lower.
+- Folding, unfolding and rotating can resize the window or recreate the activity. Use `rememberSaveable` for small UI state, a `ViewModel` for configuration changes and saved state or persistent storage for drafts that must survive process death.
+- On Pixel Fold, test **Always**, **Swipe up to continue** (accept and let it time out) and **Never**. If the app stays visible, check the cover layout. If the device locks or the app backgrounds, check the selected item, draft and playback position when the user returns.
 - Own the player in a `ViewModel` or media service, never in the composition or activity.
-- A visible activity can be paused: in picture-in-picture, under a translucent activity, or beside another app before Android 10. Release or pause media in `onStop`, not `onPause`, so video on screen keeps playing, and skip it when `activity.isChangingConfigurations` is true. Unfolding also stops the activity, and playback should carry on through that.
+- A visible activity can be paused, including in picture-in-picture. Distinguish configuration changes from loss of visibility. Apply the app's background and privacy policies for playback, recording and camera access. Restore position without duplicating a session or resuming against the user's intent.
 - When closing leaves a two-pane layout, land on the detail being viewed, with back going to the list. The scaffold navigators do this if the selection is saved.
 - Camera: rebind the preview on window change, and test preview orientation folded, unfolded, and in both rotations.
 
@@ -158,6 +167,10 @@ This default directive gives one pane at medium width. For two panes on narrower
 
 ## Sources
 
+- [Pixel Fold continuity settings](https://support.google.com/pixelphone/answer/6111557?hl=en)
+- [Window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)
+- [WindowInfo container size](https://developer.android.com/reference/kotlin/androidx/compose/ui/platform/WindowInfo#containerSize())
+- [Compose inset handling](https://developer.android.com/develop/ui/compose/system/insets-ui)
 - Make your app fold aware: https://developer.android.com/develop/adaptive-apps/guides/foldables/make-your-app-fold-aware
 - Learn about foldables: https://developer.android.com/develop/adaptive-apps/guides/foldables/learn-about-foldables
 - Foldable display modes: https://developer.android.com/develop/adaptive-apps/guides/foldables/support-foldable-display-modes

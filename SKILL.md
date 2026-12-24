@@ -5,7 +5,7 @@ description: Design, build, or review iOS, Android, and web interfaces for folda
 
 # Fold-aware design
 
-A tablet is one rigid sheet. A foldable changes size, bends into two planes, stands up by itself, and has a second display. Layout that only reacts to width covers the first of those and ignores the rest.
+A foldable can change size, bend into two planes, stand up by itself or move an app to a cover display. Layout that only reacts to width covers the first of those and ignores the rest.
 
 **The fold test:** picture the same screen on a rigid tablet of the same size. If nothing about the design would change, the fold is doing no work. That is fine for some screens (a settings list) and a missed opportunity for others (a video call). Decide which one you have, and say so.
 
@@ -29,7 +29,7 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
    - Websites, PWAs → `references/web.md`
    - Flutter, React Native → use the method here, plus the native reference for what each platform expects
 4. **When reviewing existing code**, run `python3 "<skill-dir>/scripts/audit_fold.py" <source-dir>` with the directory containing this SKILL.md. Use `--json` for machine output or `--fail-on high` for CI. Inspect each match in context. A clean scan still needs a manual review.
-5. **Design or implement**, then go through "Check before finishing".
+5. **Stay in the requested mode.** For each important task, start an action, change posture mid-action, then finish or cancel it. Use [interaction testing](references/interaction-testing.md) to choose a relevant case. For a spec, describe the expected result. For a review or implementation, report what you could verify.
 
 ## What job does the fold do here?
 
@@ -47,19 +47,19 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
 
 ## Rules that hold on every platform
 
-**Every function works in every pose.** People fold for comfort, stands, or because a pocket demands it. Some can't easily hold a half-open pose at all. A pose may make something nicer; it must never be the only way to reach it.
+**Keep actions available wherever the app can run.** Some people can't hold a half-open pose. Provide a flat-screen way to do the same task. Check what the cover display supports before promising a layout there.
 
-**Opening shows more, not bigger, and closing loses nothing.** Opening can reveal one more level of hierarchy, such as list plus detail. Closing needs a defined landing: normally the detail the person was in, with back leading to the list.
+**Plan for closing and returning.** Opening can reveal list and detail together. If the app continues on the cover, keep the current detail with Back leading to the list. If continuation requires a gesture, test both choices. If the app backgrounds or the device locks, respect its background policy and restore the task on return.
 
-**Move little.** When the hinge bends mid-task, people are looking at a control they are about to touch. Shift what the bend covers and keep the rest where it was. Rearrange a screen fully only if its fold job calls for two planes, and keep each control's identity so it slides rather than vanishes. The neatest way to do this is to give the flat, open layout the same two areas as the half-open one, so bending only moves the divider onto the fold.
+**Move little.** Keep the same controls and move only what the bend covers. For a two-plane layout, reuse the same areas when flat so only the divider needs to move. Respect reduced motion and handle a reversal before the transition finishes.
 
 **Ask the platform where the fold is.** Get position, direction, and whether it is active from the API, every time the window changes. Don't assume the middle of the screen (the app may be in a split-screen half), don't infer fold direction from device orientation, and don't hardcode a crease width or a hinge-angle range. Published numbers like "75° to 135°" or "16 above, 40 below" come from particular vendors and don't transfer.
 
 **Fold direction decides the pose.** A fold running left-right gives an upright half and a flat half (tabletop, laptop). A fold running top-bottom gives two side-by-side pages (book). Flip phones held normally are the first kind. Book-style phones can be either, depending on rotation, so handle both.
 
-**A flat screen has no gutter to respect.** On single-panel foldables, treat the fold as a boundary only while it is active or separating. Reserving a permanent empty strip wastes the display people paid for. Lining up a column gap with the fold is good; an even number of grid columns does this for free. Devices with a physical gap between two screens are the exception, and the platform reports them as separating even when flat.
+**Reserve space only where needed.** On single-panel foldables, treat the fold as a boundary while it is active or separating. Align column gaps with the reported fold when possible. On dual-screen devices a physical gap still matters when flat.
 
-**Containers first, geometry second.** System split views, pane scaffolds, sheets, menus, and alerts already avoid the fold. Hand-placed geometry is for custom surfaces: floating palettes, players, game HUDs, custom grids.
+**Start with platform containers and verify the result.** Check the label, full hit area and focus ring of each critical action, including native dialogs, menus and floating controls. If they cross the bend or gap, fit the existing surface into a usable pane and preserve focus.
 
 **Reading order follows the task.** With content on two planes, check that VoiceOver or TalkBack finishes one side before crossing, and that large text still fits in a half-height pane.
 
@@ -88,7 +88,8 @@ Job of the fold: <one phrase, or "none, because ...">
 
 | State | What people see | What moved from the previous state |
 |---|---|---|
-| Closed (outer display) | | |
+| Closed, app visible on cover (automatic or after a gesture) | | |
+| Return after lock or backgrounding | | |
 | Open, flat | | |
 | Half open, fold left-right | | |
 | Half open, fold top-bottom | | |
@@ -98,20 +99,21 @@ Carries across every change: <scroll position, draft, playback time, selection, 
 Platform notes: <where iPhone Duo and Android differ>
 ```
 
-Write "same as open, flat" where that is true. It usually is for several rows, and saying so stops someone from inventing a layout.
+Mark unsupported cases as such. Write "same as open, flat" where that is true. Include one mid-task transition and its expected outcome for each important task.
 
 Keep the spec to the length asked for; count words when there is a limit (a page is roughly 500). When space is tight, give full tables only to the screens where the fold has a job, cover the rest in one line each ("scrolls, no fold layout, resizes to N columns"), and drop API detail the engineers will find in the docs. Never drop the "carries across" line or the platform differences.
 
-**For a review**, list findings most serious first. Each one has the location, the pose or transition that triggers it, what the person experiences, and the fix. Label each with its layer (resizes, fold-safe, fold-purposeful) so teams can fix the floor first. Separate what you confirmed in the code from what needs a device or simulator.
+**For a review**, list findings most serious first. Include the layer (resizes, fold-safe, fold-purposeful), location, triggering transition, user impact and fix.
 
-**For an implementation**, change the code, then say which poses you reasoned through and which still need a simulator run. Without one you can't claim it was tested.
+**For an implementation**, change the code and exercise the affected tasks. In both reviews and implementations label each result **observed** (name the environment), **inferred from code** (cite the location), or **untested** (give the next check).
 
 ## Check before finishing
 
-- [ ] Open, close, half-fold, rotate, and split screen each keep scroll position, drafts, selection, playback, and focus. The easy one to miss is closing mid-edit.
+- [ ] Open, half-fold, rotate and split screen preserve scroll, draft, selection, playback and focus. Close mid-edit and check continuation or restoration on return.
+- [ ] For each mid-task change, record focus, surviving state, control reachability and action count. A single submission commits once. Cancelling before submission commits nothing.
 - [ ] No layout decision reads physical screen size, device model, or orientation in place of window size.
 - [ ] Half open in both fold directions, nothing tappable or essential sits in the bend.
-- [ ] Every action available half open is also available flat and closed.
+- [ ] Actions work flat and on supported cover layouts. Check playback or recording against the app's background policy.
 - [ ] Each layer 3 screen has a named job for the fold, and screens without one were left alone.
 - [ ] In a split-screen half the layout still works, including when the fold isn't in the window.
 - [ ] New APIs are gated by version or feature detection, with a working layout underneath.

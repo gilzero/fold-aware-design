@@ -2,7 +2,9 @@
 
 Design, build and review apps and websites for foldable devices, including iPhone Duo, Pixel Fold, Galaxy Z Fold and Z Flip, and trifolds. This skill works with Claude Code, OpenAI Codex, Gemini CLI and Google Antigravity.
 
-**What should change when the screen bends?** A video player can keep the picture upright and move controls to the half resting on the table. A settings list can keep scrolling as usual. In both cases, opening or closing the phone should preserve the user's place.
+**What should change when the screen bends?** A video player can keep the picture upright and move controls to the half resting on the table. A settings list can keep scrolling as usual. In both cases, the user should be able to finish what they started.
+
+**Version 1.0.3** adds [mid-task interaction checks](references/interaction-testing.md) for modal focus, keyboards, cover-screen continuity and reduced motion. It also corrects the Android two-pane example for short windows.
 
 ## Quick install
 
@@ -12,7 +14,7 @@ Run the [Skills CLI](https://www.skills.sh/docs/cli) in your project directory.
 bunx skills add gilzero/fold-aware-design
 ```
 
-For a manual install, [download the latest `.skill` archive](https://github.com/gilzero/fold-aware-design/releases/latest/download/fold-aware-design.skill). Import it in an agent that accepts `.skill` files, or unzip it into a skills directory. For a Codex project, the resulting path should be `.agents/skills/fold-aware-design/SKILL.md`.
+For a manual install, [download the latest published `.skill` archive](https://github.com/gilzero/fold-aware-design/releases/latest/download/fold-aware-design.skill). Published archives can lag the default branch. Import it in an agent that accepts `.skill` files, or unzip it so the Codex project path is `.agents/skills/fold-aware-design/SKILL.md`.
 
 Start a new agent session in your project and try this review, or jump to the [recommended prompt](#recommended-prompt) and [example prompts](#example-prompts).
 
@@ -28,9 +30,7 @@ The repository's installer detects supported agents in your home folder. Use one
 bunx github:gilzero/fold-aware-design
 ```
 
-With Node.js 18 or later, the equivalent command is `npx --yes github:gilzero/fold-aware-design`. To pin [v1.0.2](https://github.com/gilzero/fold-aware-design/releases/tag/v1.0.2), use `bunx github:gilzero/fold-aware-design#v1.0.2`.
-
-The following options apply to the repository's installer only.
+With Node.js 18 or later, the equivalent command is `npx --yes github:gilzero/fold-aware-design`. To pin a version, append `#` and a [published tag](https://github.com/gilzero/fold-aware-design/tags) to the repository name. The options below apply only to this installer.
 
 | Option | Effect |
 | --- | --- |
@@ -58,11 +58,11 @@ Make this app a first-class foldable experience.
 4. Implement the improvements using native platform APIs.
 5. Preserve navigation, drafts, playback, focus and scroll position.
 6. Maintain the existing visual identity and ordinary phone experience.
-7. Test with available simulators and capture screenshots.
+7. Change posture mid-task in available simulators. Check focus, state, reachability and duplicate actions. Capture screenshots.
 8. Run QC and fix any issues.
 
 Exercise your own design judgment. Avoid unnecessary layout changes.
-Report what improved, what was tested and what still needs physical-device verification.
+Report what improved. Separate observed results, inferences from code and untested cases.
 ```
 
 ## Example prompts
@@ -95,6 +95,7 @@ Implement adaptive layouts, tabletop mode, book posture and seamless transitions
 ```text
 $fold-aware-design Make this website work beautifully on foldable phones.
 Support viewport segments and device posture where available, with responsive fallbacks for other browsers.
+Fold with a native dialog open. Check the full button and focus ring, then dismiss with Escape and verify focus returns.
 ```
 
 ### Design a new product
@@ -117,34 +118,32 @@ Prioritize genuinely useful ideas and avoid gimmicks.
 
 ```text
 $fold-aware-design Run this app in the available foldable simulators.
-Test folding, unfolding, rotation, keyboard input and split-screen transitions.
-Fix the issues you find and verify the results with screenshots.
+Close mid-edit with the keyboard open, then continue on the cover or unlock and return.
+Fix any lost drafts or focus. Verify that Save writes once and cancelling before submission writes nothing.
 ```
 
 ## What it covers
 
-- **Design specs:** a fold plan for each screen: closed, open, half open in both directions, and split screen
-- **Implementation:** SwiftUI and UIKit, Jetpack Compose and Views, CSS and JavaScript
-- **Reviews:** findings ranked by severity, plus a script that scans code for patterns that break on foldables
+- **Design specs** cover the open screen, both fold directions, split screen, cover continuity and return after lock.
+- **Implementation** covers SwiftUI and UIKit, Jetpack Compose and Views, CSS and JavaScript.
+- **Reviews** rank findings by severity and include a script that scans for patterns that break on foldables.
 
 | Path | Purpose |
 | --- | --- |
 | `SKILL.md` | The method, shared rules and checklist |
 | `references/ios.md` | iPhone Duo: arrangement views, reserved regions, hinge, vertical bars |
 | `references/android.md` | Window size, posture, tabletop, pane scaffolds, state |
-| `references/web.md` | Viewport segments and device posture |
+| `references/web.md` | Viewport segments, native dialogs and device posture |
+| [Interaction tests](references/interaction-testing.md) | Change posture mid-task and verify the outcome |
 | `scripts/audit_fold.py` | Read-only source scan, standard library only |
 | `bin/install.js` | The installer |
 
 ## What has been checked
 
 - The Swift samples typecheck against the iOS 27.3 SDK. An app built with this skill was run in the iPhone Duo simulator: closed, open, and half open in both directions.
-- The Kotlin examples target Compose Material 3 Adaptive 1.3.0. The snippet check used `compileSdk` 36. A full app build with that library requires `compileSdk` 37 and Android Gradle Plugin 9.1.
-- The web patterns were tried in Chromium with an emulated fold.
-- Nothing has been tested on a physical foldable.
+- Kotlin snippets compiled against Material 3 Adaptive 1.3.0 and the Android 36 platform jar with app-specific types stubbed. A full app build requires `compileSdk` 37 and Android Gradle Plugin 9.1.
+- Chromium emulation covered dialog placement, keyboard focus, scrolling and dismissal. Physical foldables remain untested.
 
-Platform facts were checked against vendor documentation in December 2026. These APIs are new, so each reference links its sources.
+Platform references link to the sources checked in December 2026. See [AGENTS.md](AGENTS.md) for maintenance, testing and packaging.
 
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)
